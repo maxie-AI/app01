@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数字拼图</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        h1 {
+            margin-bottom: 20px;
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 320px;
+            margin-bottom: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 80px);
+            grid-template-rows: repeat(4, 80px);
+            gap: 2px;
+            background: #333;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 20px auto;
+        }
+        
+        .puzzle-tile {
+            background: linear-gradient(145deg, #4a90e2, #357abd);
+            border: none;
+            border-radius: 8px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .puzzle-tile:hover {
+            background: linear-gradient(145deg, #5ba0f2, #4080cd);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        
+        .puzzle-tile:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .empty-tile {
+            background: rgba(255,255,255,0.1);
+            cursor: default;
+        }
+        
+        .empty-tile:hover {
+            background: rgba(255,255,255,0.1);
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .controls {
+            margin: 20px 0;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .difficulty {
+            margin: 15px 0;
+        }
+        
+        .difficulty label {
+            margin: 0 10px;
+            font-size: 16px;
+        }
+        
+        .difficulty input[type="radio"] {
+            margin-right: 5px;
+        }
+        
+        .win-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            border: 3px solid #FFD700;
+        }
+        
+        .win-message h2 {
+            color: #FFD700;
+            margin-bottom: 20px;
+        }
+        
+        .instructions {
+            margin-top: 20px;
+            font-size: 14px;
+            opacity: 0.9;
+            max-width: 350px;
+            line-height: 1.5;
+        }
+        
+        .move-counter {
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        
+        .timer {
+            font-size: 16px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🧩 数字拼图</h1>
+        
+        <div class="game-info">
+            <div class="move-counter">步数: <span id="moves">0</span></div>
+            <div class="timer">时间: <span id="timer">00:00</span></div>
+        </div>
+        
+        <div class="puzzle-grid" id="puzzleGrid"></div>
+        
+        <div class="difficulty">
+            <label><input type="radio" name="difficulty" value="3" onchange="changeDifficulty(3)"> 3x3 (简单)</label>
+            <label><input type="radio" name="difficulty" value="4" checked onchange="changeDifficulty(4)"> 4x4 (中等)</label>
+            <label><input type="radio" name="difficulty" value="5" onchange="changeDifficulty(5)"> 5x5 (困难)</label>
+        </div>
+        
+        <div class="controls">
+            <button onclick="newGame()">新游戏</button>
+            <button onclick="shufflePuzzle()">打乱</button>
+            <button onclick="solvePuzzle()">提示</button>
+        </div>
+        
+        <div class="instructions">
+            点击数字方块移动到空白位置<br>
+            将所有数字按顺序排列完成拼图<br>
+            选择不同难度体验不同挑战
+        </div>
+    </div>
+    
+    <div class="win-message" id="winMessage">
+        <h2>🎉 恭喜完成!</h2>
+        <p>用时: <span id="finalTime">00:00</span></p>
+        <p>步数: <span id="finalMoves">0</span></p>
+        <button onclick="newGame()">再来一局</button>
+        <button onclick="closeWinMessage()">继续</button>
+    </div>
+    
+    <script>
+        let gridSize = 4;
+        let puzzle = [];
+        let emptyPos = { row: gridSize - 1, col: gridSize - 1 };
+        let moves = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let gameWon = false;
+        
+        const puzzleGrid = document.getElementById('puzzleGrid');
+        const movesElement = document.getElementById('moves');
+        const timerElement = document.getElementById('timer');
+        const winMessage = document.getElementById('winMessage');
+        const finalTimeElement = document.getElementById('finalTime');
+        const finalMovesElement = document.getElementById('finalMoves');
+        
+        function initPuzzle() {
+            puzzle = [];
+            let num = 1;
+            
+            for (let row = 0; row < gridSize; row++) {
+                puzzle[row] = [];
+                for (let col = 0; col < gridSize; col++) {
+                    if (row === gridSize - 1 && col === gridSize - 1) {
+                        puzzle[row][col] = 0; // 空白位置
+                    } else {
+                        puzzle[row][col] = num++;
+                    }
+                }
+            }
+            
+            emptyPos = { row: gridSize - 1, col: gridSize - 1 };
+        }
+        
+        function renderPuzzle() {
+            puzzleGrid.innerHTML = '';
+            puzzleGrid.style.gridTemplateColumns = `repeat(${gridSize}, 80px)`;
+            puzzleGrid.style.gridTemplateRows = `repeat(${gridSize}, 80px)`;
+            
+            for (let row = 0; row < gridSize; row++) {
+                for (let col = 0; col < gridSize; col++) {
+                    const tile = document.createElement('button');
+                    tile.className = 'puzzle-tile';
+                    
+                    if (puzzle[row][col] === 0) {
+                        tile.className += ' empty-tile';
+                        tile.textContent = '';
+                    } else {
+                        tile.textContent = puzzle[row][col];
+                        tile.onclick = () => moveTile(row, col);
+                    }
+                    
+                    puzzleGrid.appendChild(tile);
+                }
+            }
+        }
+        
+        function canMoveTile(row, col) {
+            const rowDiff = Math.abs(row - emptyPos.row);
+            const colDiff = Math.abs(col - emptyPos.col);
+            
+            return (rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1);
+        }
+        
+        function moveTile(row, col) {
+            if (gameWon || !canMoveTile(row, col)) return;
+            
+            // 开始计时
+            if (!startTime) {
+                startTime = Date.now();
+                startTimer();
+            }
+            
+            // 交换位置
+            puzzle[emptyPos.row][emptyPos.col] = puzzle[row][col];
+            puzzle[row][col] = 0;
+            emptyPos = { row, col };
+            
+            moves++;
+            movesElement.textContent = moves;
+            
+            renderPuzzle();
+            checkWin();
+        }
+        
+        function checkWin() {
+            let expectedNum = 1;
+            
+            for (let row = 0; row < gridSize; row++) {
+                for (let col = 0; col < gridSize; col++) {
+                    if (row === gridSize - 1 && col === gridSize - 1) {
+                        if (puzzle[row][col] !== 0) return false;
+                    } else {
+                        if (puzzle[row][col] !== expectedNum++) return false;
+                    }
+                }
+            }
+            
+            gameWon = true;
+            stopTimer();
+            showWinMessage();
+            return true;
+        }
+        
+        function shufflePuzzle() {
+            // 重置游戏状态
+            moves = 0;
+            startTime = null;
+            gameWon = false;
+            movesElement.textContent = moves;
+            timerElement.textContent = '00:00';
+            stopTimer();
+            
+            // 通过随机移动来打乱，确保可解
+            const shuffleMoves = gridSize * gridSize * 10;
+            
+            for (let i = 0; i < shuffleMoves; i++) {
+                const possibleMoves = [];
+                
+                // 找到所有可能的移动
+                for (let row = 0; row < gridSize; row++) {
+                    for (let col = 0; col < gridSize; col++) {
+                        if (puzzle[row][col] !== 0 && canMoveTile(row, col)) {
+                            possibleMoves.push({ row, col });
+                        }
+                    }
+                }
+                
+                if (possibleMoves.length > 0) {
+                    const randomMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                    
+                    // 移动但不计入步数
+                    puzzle[emptyPos.row][emptyPos.col] = puzzle[randomMove.row][randomMove.col];
+                    puzzle[randomMove.row][randomMove.col] = 0;
+                    emptyPos = { row: randomMove.row, col: randomMove.col };
+                }
+            }
+            
+            renderPuzzle();
+        }
+        
+        function solvePuzzle() {
+            // 简单提示：找到一个可以移动的正确位置的方块
+            let expectedNum = 1;
+            
+            for (let row = 0; row < gridSize; row++) {
+                for (let col = 0; col < gridSize; col++) {
+                    if (row === gridSize - 1 && col === gridSize - 1) continue;
+                    
+                    if (puzzle[row][col] !== expectedNum) {
+                        // 找到这个数字的当前位置
+                        for (let r = 0; r < gridSize; r++) {
+                            for (let c = 0; c < gridSize; c++) {
+                                if (puzzle[r][c] === expectedNum && canMoveTile(r, c)) {
+                                    // 高亮提示
+                                    const tiles = puzzleGrid.children;
+                                    const tileIndex = r * gridSize + c;
+                                    tiles[tileIndex].style.background = 'linear-gradient(145deg, #ff6b6b, #ee5a52)';
+                                    
+                                    setTimeout(() => {
+                                        tiles[tileIndex].style.background = 'linear-gradient(145deg, #4a90e2, #357abd)';
+                                    }, 1000);
+                                    
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    expectedNum++;
+                }
+            }
+        }
+        
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                if (startTime) {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    const minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+                    const seconds = (elapsed % 60).toString().padStart(2, '0');
+                    timerElement.textContent = `${minutes}:${seconds}`;
+                }
+            }, 1000);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+        
+        function showWinMessage() {
+            finalTimeElement.textContent = timerElement.textContent;
+            finalMovesElement.textContent = moves;
+            winMessage.style.display = 'block';
+        }
+        
+        function closeWinMessage() {
+            winMessage.style.display = 'none';
+        }
+        
+        function changeDifficulty(size) {
+            gridSize = size;
+            newGame();
+        }
+        
+        function newGame() {
+            stopTimer();
+            moves = 0;
+            startTime = null;
+            gameWon = false;
+            movesElement.textContent = moves;
+            timerElement.textContent = '00:00';
+            winMessage.style.display = 'none';
+            
+            initPuzzle();
+            shufflePuzzle();
+        }
+        
+        // 键盘控制
+        document.addEventListener('keydown', (e) => {
+            if (gameWon) return;
+            
+            let targetRow = emptyPos.row;
+            let targetCol = emptyPos.col;
+            
+            switch (e.key) {
+                case 'ArrowUp':
+                    targetRow = emptyPos.row + 1;
+                    break;
+                case 'ArrowDown':
+                    targetRow = emptyPos.row - 1;
+                    break;
+                case 'ArrowLeft':
+                    targetCol = emptyPos.col + 1;
+                    break;
+                case 'ArrowRight':
+                    targetCol = emptyPos.col - 1;
+                    break;
+                default:
+                    return;
+            }
+            
+            e.preventDefault();
+            
+            if (targetRow >= 0 && targetRow < gridSize && 
+                targetCol >= 0 && targetCol < gridSize && 
+                puzzle[targetRow][targetCol] !== 0) {
+                moveTile(targetRow, targetCol);
+            }
+        });
+        
+        // 触摸控制
+        let touchStartX = 0;
+        let touchStartY = 0;
+        
+        puzzleGrid.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        });
+        
+        puzzleGrid.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (gameWon) return;
+            
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+            
+            const deltaX = touchEndX - touchStartX;
+            const deltaY = touchEndY - touchStartY;
+            const minSwipeDistance = 30;
+            
+            let targetRow = emptyPos.row;
+            let targetCol = emptyPos.col;
+            
+            if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                if (Math.abs(deltaX) > minSwipeDistance) {
+                    if (deltaX > 0) {
+                        targetCol = emptyPos.col - 1; // 向右滑动，空白位置向左移动
+                    } else {
+                        targetCol = emptyPos.col + 1; // 向左滑动，空白位置向右移动
+                    }
+                }
+            } else {
+                if (Math.abs(deltaY) > minSwipeDistance) {
+                    if (deltaY > 0) {
+                        targetRow = emptyPos.row - 1; // 向下滑动，空白位置向上移动
+                    } else {
+                        targetRow = emptyPos.row + 1; // 向上滑动，空白位置向下移动
+                    }
+                }
+            }
+            
+            if (targetRow >= 0 && targetRow < gridSize && 
+                targetCol >= 0 && targetCol < gridSize && 
+                puzzle[targetRow][targetCol] !== 0) {
+                moveTile(targetRow, targetCol);
+            }
+        });
+        
+        // 初始化游戏
+        newGame();
+    </script>
+</body>
+</html>

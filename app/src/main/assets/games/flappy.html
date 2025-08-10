@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Bird</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(to bottom, #87CEEB 0%, #98FB98 100%);
+            font-family: Arial, sans-serif;
+        }
+        
+        .game-container {
+            position: relative;
+            background: #87CEEB;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+        }
+        
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #87CEEB 0%, #98FB98 70%, #90EE90 100%);
+        }
+        
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .score {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            pointer-events: all;
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            pointer-events: all;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .instructions {
+            margin-top: 15px;
+            font-size: 14px;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+        
+        .best-score {
+            margin-top: 10px;
+            font-size: 18px;
+            color: #FFD700;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="score" id="score">0</div>
+            
+            <div class="start-screen" id="startScreen">
+                <h1>🐦 Flappy Bird</h1>
+                <p>点击屏幕或按空格键让小鸟飞翔</p>
+                <p>避开管道，尽可能飞得更远！</p>
+                <div class="best-score" id="bestScore">最高分: 0</div>
+                <button onclick="startGame()">开始游戏</button>
+                <div class="instructions">
+                    控制方式：<br>
+                    点击屏幕 / 空格键 - 飞翔<br>
+                    避开绿色管道获得分数
+                </div>
+            </div>
+            
+            <div class="game-over" id="gameOver">
+                <h2>游戏结束!</h2>
+                <p>得分: <span id="finalScore">0</span></p>
+                <p class="best-score" id="currentBest">最高分: 0</p>
+                <button onclick="restartGame()">重新开始</button>
+                <button onclick="showStartScreen()">返回主菜单</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        const startScreenElement = document.getElementById('startScreen');
+        const finalScoreElement = document.getElementById('finalScore');
+        const bestScoreElement = document.getElementById('bestScore');
+        const currentBestElement = document.getElementById('currentBest');
+        
+        let gameState = 'start'; // 'start', 'playing', 'gameOver'
+        let score = 0;
+        let bestScore = localStorage.getItem('flappy-best') || 0;
+        let animationId;
+        
+        // 游戏对象
+        const bird = {
+            x: 100,
+            y: 300,
+            width: 30,
+            height: 25,
+            velocity: 0,
+            gravity: 0.5,
+            jumpPower: -8,
+            rotation: 0
+        };
+        
+        const pipes = [];
+        const pipeWidth = 60;
+        const pipeGap = 150;
+        let pipeTimer = 0;
+        
+        // 背景元素
+        const clouds = [];
+        for (let i = 0; i < 3; i++) {
+            clouds.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * 200 + 50,
+                size: Math.random() * 30 + 20,
+                speed: Math.random() * 0.5 + 0.2
+            });
+        }
+        
+        bestScoreElement.textContent = `最高分: ${bestScore}`;
+        currentBestElement.textContent = `最高分: ${bestScore}`;
+        
+        function drawBird() {
+            ctx.save();
+            ctx.translate(bird.x + bird.width/2, bird.y + bird.height/2);
+            ctx.rotate(bird.rotation);
+            
+            // 鸟身体
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(-bird.width/2, -bird.height/2, bird.width, bird.height);
+            
+            // 鸟嘴
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(bird.width/2 - 5, -3, 8, 6);
+            
+            // 鸟眼睛
+            ctx.fillStyle = 'white';
+            ctx.fillRect(-5, -8, 8, 8);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(-3, -6, 4, 4);
+            
+            // 鸟翅膀
+            ctx.fillStyle = '#FF6347';
+            ctx.fillRect(-8, -2, 12, 8);
+            
+            ctx.restore();
+        }
+        
+        function drawPipe(pipe) {
+            // 上管道
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(pipe.x, 0, pipeWidth, pipe.topHeight);
+            
+            // 下管道
+            ctx.fillRect(pipe.x, pipe.topHeight + pipeGap, pipeWidth, canvas.height - pipe.topHeight - pipeGap);
+            
+            // 管道边缘
+            ctx.fillStyle = '#32CD32';
+            ctx.fillRect(pipe.x - 5, pipe.topHeight - 20, pipeWidth + 10, 20);
+            ctx.fillRect(pipe.x - 5, pipe.topHeight + pipeGap, pipeWidth + 10, 20);
+        }
+        
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            clouds.forEach(cloud => {
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size * 0.7, cloud.y, cloud.size * 0.8, 0, Math.PI * 2);
+                ctx.arc(cloud.x - cloud.size * 0.7, cloud.y, cloud.size * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                cloud.x -= cloud.speed;
+                if (cloud.x < -cloud.size * 2) {
+                    cloud.x = canvas.width + cloud.size;
+                    cloud.y = Math.random() * 200 + 50;
+                }
+            });
+        }
+        
+        function drawGround() {
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+            
+            // 草地
+            ctx.fillStyle = '#228B22';
+            for (let i = 0; i < canvas.width; i += 20) {
+                ctx.fillRect(i, canvas.height - 55, 15, 10);
+            }
+        }
+        
+        function updateBird() {
+            bird.velocity += bird.gravity;
+            bird.y += bird.velocity;
+            
+            // 旋转效果
+            if (bird.velocity < 0) {
+                bird.rotation = Math.max(-0.5, bird.velocity * 0.05);
+            } else {
+                bird.rotation = Math.min(1.2, bird.velocity * 0.05);
+            }
+            
+            // 边界检查
+            if (bird.y < 0) {
+                bird.y = 0;
+                bird.velocity = 0;
+            }
+            
+            if (bird.y + bird.height > canvas.height - 50) {
+                gameOver();
+            }
+        }
+        
+        function updatePipes() {
+            pipeTimer++;
+            
+            if (pipeTimer > 120) { // 每2秒生成一个管道
+                const topHeight = Math.random() * (canvas.height - pipeGap - 100) + 50;
+                pipes.push({
+                    x: canvas.width,
+                    topHeight: topHeight,
+                    passed: false
+                });
+                pipeTimer = 0;
+            }
+            
+            pipes.forEach((pipe, index) => {
+                pipe.x -= 2;
+                
+                // 检查得分
+                if (!pipe.passed && pipe.x + pipeWidth < bird.x) {
+                    pipe.passed = true;
+                    score++;
+                    scoreElement.textContent = score;
+                }
+                
+                // 移除离开屏幕的管道
+                if (pipe.x + pipeWidth < 0) {
+                    pipes.splice(index, 1);
+                }
+                
+                // 碰撞检测
+                if (bird.x < pipe.x + pipeWidth &&
+                    bird.x + bird.width > pipe.x &&
+                    (bird.y < pipe.topHeight || bird.y + bird.height > pipe.topHeight + pipeGap)) {
+                    gameOver();
+                }
+            });
+        }
+        
+        function jump() {
+            if (gameState === 'playing') {
+                bird.velocity = bird.jumpPower;
+            }
+        }
+        
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+            
+            // 清除画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景元素
+            drawClouds();
+            drawGround();
+            
+            // 更新和绘制游戏对象
+            updateBird();
+            updatePipes();
+            
+            drawBird();
+            pipes.forEach(drawPipe);
+            
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            bird.x = 100;
+            bird.y = 300;
+            bird.velocity = 0;
+            bird.rotation = 0;
+            pipes.length = 0;
+            pipeTimer = 0;
+            
+            scoreElement.textContent = score;
+            startScreenElement.style.display = 'none';
+            gameOverElement.style.display = 'none';
+            
+            gameLoop();
+        }
+        
+        function gameOver() {
+            gameState = 'gameOver';
+            cancelAnimationFrame(animationId);
+            
+            finalScoreElement.textContent = score;
+            
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('flappy-best', bestScore);
+                currentBestElement.textContent = `最高分: ${bestScore} (新纪录!)`;
+                currentBestElement.style.color = '#FFD700';
+            } else {
+                currentBestElement.textContent = `最高分: ${bestScore}`;
+                currentBestElement.style.color = '#FFD700';
+            }
+            
+            setTimeout(() => {
+                gameOverElement.style.display = 'block';
+            }, 500);
+        }
+        
+        function restartGame() {
+            startGame();
+        }
+        
+        function showStartScreen() {
+            gameState = 'start';
+            gameOverElement.style.display = 'none';
+            startScreenElement.style.display = 'block';
+            bestScoreElement.textContent = `最高分: ${bestScore}`;
+            
+            // 绘制静态背景
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawClouds();
+            drawGround();
+            
+            // 绘制静态小鸟
+            bird.x = 100;
+            bird.y = 300;
+            bird.rotation = 0;
+            drawBird();
+        }
+        
+        // 事件监听
+        canvas.addEventListener('click', jump);
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jump();
+            }
+        });
+        
+        // 触摸事件
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jump();
+        });
+        
+        // 初始化
+        showStartScreen();
+    </script>
+</body>
+</html>

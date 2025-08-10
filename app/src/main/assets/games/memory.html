@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>记忆翻牌</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        h1 {
+            margin-bottom: 20px;
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 320px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 70px);
+            grid-template-rows: repeat(4, 70px);
+            gap: 8px;
+            margin: 20px auto;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        
+        .memory-card {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(145deg, #4a90e2, #357abd);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            position: relative;
+            transform-style: preserve-3d;
+        }
+        
+        .memory-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        
+        .memory-card.flipped {
+            background: linear-gradient(145deg, #ff6b6b, #ee5a52);
+            transform: rotateY(180deg);
+        }
+        
+        .memory-card.matched {
+            background: linear-gradient(145deg, #51cf66, #40c057);
+            cursor: default;
+            animation: matchPulse 0.6s ease-in-out;
+        }
+        
+        .memory-card.matched:hover {
+            transform: none;
+        }
+        
+        @keyframes matchPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            backface-visibility: hidden;
+        }
+        
+        .card-front {
+            background: linear-gradient(145deg, #4a90e2, #357abd);
+        }
+        
+        .card-back {
+            background: linear-gradient(145deg, #ff6b6b, #ee5a52);
+            transform: rotateY(180deg);
+        }
+        
+        .controls {
+            margin: 20px 0;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        .difficulty {
+            margin: 15px 0;
+        }
+        
+        .difficulty label {
+            margin: 0 10px;
+            font-size: 14px;
+        }
+        
+        .difficulty input[type="radio"] {
+            margin-right: 5px;
+        }
+        
+        .win-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            border: 3px solid #FFD700;
+        }
+        
+        .win-message h2 {
+            color: #FFD700;
+            margin-bottom: 20px;
+        }
+        
+        .instructions {
+            margin-top: 20px;
+            font-size: 14px;
+            opacity: 0.9;
+            max-width: 350px;
+            line-height: 1.5;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #FFD700;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🧠 记忆翻牌</h1>
+        
+        <div class="game-info">
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="moves">0</div>
+                    <div class="stat-label">翻牌次数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="matches">0</div>
+                    <div class="stat-label">配对成功</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="timer">00:00</div>
+                    <div class="stat-label">用时</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="memory-grid" id="memoryGrid"></div>
+        
+        <div class="difficulty">
+            <label><input type="radio" name="difficulty" value="easy" onchange="changeDifficulty('easy')"> 简单 (3x4)</label>
+            <label><input type="radio" name="difficulty" value="medium" checked onchange="changeDifficulty('medium')"> 中等 (4x4)</label>
+            <label><input type="radio" name="difficulty" value="hard" onchange="changeDifficulty('hard')"> 困难 (4x6)</label>
+        </div>
+        
+        <div class="controls">
+            <button onclick="newGame()">新游戏</button>
+            <button onclick="showAllCards()">预览卡片</button>
+        </div>
+        
+        <div class="instructions">
+            点击卡片翻开，找到相同的图案配对<br>
+            记住卡片位置，用最少的翻牌次数完成游戏<br>
+            选择不同难度挑战你的记忆力
+        </div>
+    </div>
+    
+    <div class="win-message" id="winMessage">
+        <h2>🎉 恭喜完成!</h2>
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="finalMoves">0</div>
+                <div class="stat-label">翻牌次数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="finalTime">00:00</div>
+                <div class="stat-label">用时</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="accuracy">0%</div>
+                <div class="stat-label">准确率</div>
+            </div>
+        </div>
+        <button onclick="newGame()">再来一局</button>
+        <button onclick="closeWinMessage()">继续</button>
+    </div>
+    
+    <script>
+        let gridRows = 4;
+        let gridCols = 4;
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let gameWon = false;
+        let canFlip = true;
+        
+        const memoryGrid = document.getElementById('memoryGrid');
+        const movesElement = document.getElementById('moves');
+        const matchesElement = document.getElementById('matches');
+        const timerElement = document.getElementById('timer');
+        const winMessage = document.getElementById('winMessage');
+        const finalMovesElement = document.getElementById('finalMoves');
+        const finalTimeElement = document.getElementById('finalTime');
+        const accuracyElement = document.getElementById('accuracy');
+        
+        // 卡片图案
+        const cardSymbols = [
+            '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼',
+            '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔',
+            '🐧', '🐦', '🐤', '🦆', '🦅', '🦉', '🦇', '🐺',
+            '🐗', '🐴', '🦄', '🐝', '🐛', '🦋', '🐌', '🐞'
+        ];
+        
+        function initGame() {
+            const totalCards = gridRows * gridCols;
+            const pairsNeeded = totalCards / 2;
+            
+            // 选择图案
+            const selectedSymbols = cardSymbols.slice(0, pairsNeeded);
+            
+            // 创建卡片对
+            cards = [];
+            selectedSymbols.forEach(symbol => {
+                cards.push({ symbol, id: Math.random(), flipped: false, matched: false });
+                cards.push({ symbol, id: Math.random(), flipped: false, matched: false });
+            });
+            
+            // 打乱卡片
+            shuffleArray(cards);
+            
+            // 重置游戏状态
+            flippedCards = [];
+            matchedPairs = 0;
+            moves = 0;
+            startTime = null;
+            gameWon = false;
+            canFlip = true;
+            
+            updateStats();
+            renderGrid();
+        }
+        
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+        
+        function renderGrid() {
+            memoryGrid.innerHTML = '';
+            memoryGrid.style.gridTemplateColumns = `repeat(${gridCols}, 70px)`;
+            memoryGrid.style.gridTemplateRows = `repeat(${gridRows}, 70px)`;
+            
+            cards.forEach((card, index) => {
+                const cardElement = document.createElement('button');
+                cardElement.className = 'memory-card';
+                cardElement.onclick = () => flipCard(index);
+                
+                const cardFront = document.createElement('div');
+                cardFront.className = 'card-front';
+                cardFront.textContent = '?';
+                
+                const cardBack = document.createElement('div');
+                cardBack.className = 'card-back';
+                cardBack.textContent = card.symbol;
+                
+                cardElement.appendChild(cardFront);
+                cardElement.appendChild(cardBack);
+                
+                if (card.flipped) {
+                    cardElement.classList.add('flipped');
+                }
+                
+                if (card.matched) {
+                    cardElement.classList.add('matched');
+                }
+                
+                memoryGrid.appendChild(cardElement);
+            });
+        }
+        
+        function flipCard(index) {
+            if (!canFlip || gameWon || cards[index].flipped || cards[index].matched) {
+                return;
+            }
+            
+            // 开始计时
+            if (!startTime) {
+                startTime = Date.now();
+                startTimer();
+            }
+            
+            cards[index].flipped = true;
+            flippedCards.push(index);
+            moves++;
+            
+            updateStats();
+            renderGrid();
+            
+            if (flippedCards.length === 2) {
+                canFlip = false;
+                
+                setTimeout(() => {
+                    checkMatch();
+                }, 1000);
+            }
+        }
+        
+        function checkMatch() {
+            const [firstIndex, secondIndex] = flippedCards;
+            const firstCard = cards[firstIndex];
+            const secondCard = cards[secondIndex];
+            
+            if (firstCard.symbol === secondCard.symbol) {
+                // 匹配成功
+                firstCard.matched = true;
+                secondCard.matched = true;
+                matchedPairs++;
+                
+                updateStats();
+                renderGrid();
+                
+                // 检查是否获胜
+                if (matchedPairs === (gridRows * gridCols) / 2) {
+                    gameWon = true;
+                    stopTimer();
+                    setTimeout(() => {
+                        showWinMessage();
+                    }, 500);
+                }
+            } else {
+                // 匹配失败，翻回去
+                firstCard.flipped = false;
+                secondCard.flipped = false;
+                renderGrid();
+            }
+            
+            flippedCards = [];
+            canFlip = true;
+        }
+        
+        function updateStats() {
+            movesElement.textContent = moves;
+            matchesElement.textContent = matchedPairs;
+        }
+        
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                if (startTime) {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    const minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+                    const seconds = (elapsed % 60).toString().padStart(2, '0');
+                    timerElement.textContent = `${minutes}:${seconds}`;
+                }
+            }, 1000);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+        
+        function showWinMessage() {
+            finalMovesElement.textContent = moves;
+            finalTimeElement.textContent = timerElement.textContent;
+            
+            // 计算准确率
+            const totalPairs = (gridRows * gridCols) / 2;
+            const perfectMoves = totalPairs * 2; // 每对需要2次翻牌
+            const accuracy = Math.round((perfectMoves / moves) * 100);
+            accuracyElement.textContent = `${accuracy}%`;
+            
+            winMessage.style.display = 'block';
+        }
+        
+        function closeWinMessage() {
+            winMessage.style.display = 'none';
+        }
+        
+        function showAllCards() {
+            // 预览所有卡片3秒
+            cards.forEach(card => {
+                card.flipped = true;
+            });
+            
+            renderGrid();
+            canFlip = false;
+            
+            setTimeout(() => {
+                cards.forEach(card => {
+                    if (!card.matched) {
+                        card.flipped = false;
+                    }
+                });
+                renderGrid();
+                canFlip = true;
+            }, 3000);
+        }
+        
+        function changeDifficulty(difficulty) {
+            switch (difficulty) {
+                case 'easy':
+                    gridRows = 3;
+                    gridCols = 4;
+                    break;
+                case 'medium':
+                    gridRows = 4;
+                    gridCols = 4;
+                    break;
+                case 'hard':
+                    gridRows = 4;
+                    gridCols = 6;
+                    break;
+            }
+            newGame();
+        }
+        
+        function newGame() {
+            stopTimer();
+            timerElement.textContent = '00:00';
+            winMessage.style.display = 'none';
+            initGame();
+        }
+        
+        // 触摸事件优化
+        memoryGrid.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+        });
+        
+        // 键盘控制（可选）
+        let selectedIndex = 0;
+        
+        document.addEventListener('keydown', (e) => {
+            if (gameWon || !canFlip) return;
+            
+            const totalCards = gridRows * gridCols;
+            
+            switch (e.key) {
+                case 'ArrowUp':
+                    selectedIndex = Math.max(0, selectedIndex - gridCols);
+                    break;
+                case 'ArrowDown':
+                    selectedIndex = Math.min(totalCards - 1, selectedIndex + gridCols);
+                    break;
+                case 'ArrowLeft':
+                    selectedIndex = Math.max(0, selectedIndex - 1);
+                    break;
+                case 'ArrowRight':
+                    selectedIndex = Math.min(totalCards - 1, selectedIndex + 1);
+                    break;
+                case 'Enter':
+                case ' ':
+                    e.preventDefault();
+                    flipCard(selectedIndex);
+                    return;
+                default:
+                    return;
+            }
+            
+            e.preventDefault();
+            highlightSelectedCard();
+        });
+        
+        function highlightSelectedCard() {
+            const cardElements = memoryGrid.children;
+            
+            // 移除之前的高亮
+            Array.from(cardElements).forEach(card => {
+                card.style.border = 'none';
+            });
+            
+            // 高亮当前选中的卡片
+            if (cardElements[selectedIndex]) {
+                cardElements[selectedIndex].style.border = '3px solid #FFD700';
+            }
+        }
+        
+        // 初始化游戏
+        newGame();
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">小游戏合集</string>
+    <string name="game_snake">贪吃蛇</string>
+    <string name="game_tetris">俄罗斯方块</string>
+    <string name="game_breakout">打砖块</string>
+    <string name="game_2048">2048</string>
+    <string name="game_flappy_bird">飞扬小鸟</string>
+    <string name="game_pacman">吃豆人</string>
+    <string name="game_puzzle">拼图游戏</string>
+    <string name="game_memory">记忆翻牌</string>
+    <string name="game_jump">跳跃游戏</string>
+    <string name="game_maze">迷宫游戏</string>
+    
+    <string name="game_snake_desc">经典贪吃蛇游戏，控制小蛇吃食物</string>
+    <string name="game_tetris_desc">经典俄罗斯方块，消除方块得分</string>
+    <string name="game_breakout_desc">打砖块游戏，控制挡板反弹小球</string>
+    <string name="game_2048_desc">数字合成游戏，合成2048获胜</string>
+    <string name="game_flappy_bird_desc">控制小鸟飞行，避开障碍物</string>
+    <string name="game_pacman_desc">经典吃豆人游戏，吃掉所有豆子</string>
+    <string name="game_puzzle_desc">拼图游戏，拼出完整图片</string>
+    <string name="game_memory_desc">记忆翻牌游戏，找出相同图案</string>
+    <string name="game_jump_desc">跳跃游戏，跳过障碍物</string>
+    <string name="game_maze_desc">迷宫游戏，找到出口</string>
+    
+    <string name="back">返回</string>
+    <string name="restart">重新开始</string>
+    <string name="loading">加载中...</string>
+</resources>

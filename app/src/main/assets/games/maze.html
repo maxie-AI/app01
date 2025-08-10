@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>迷宫游戏</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+        }
+        
+        .game-container {
+            position: relative;
+            background: #2c3e50;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+        }
+        
+        canvas {
+            display: block;
+            background: #34495e;
+        }
+        
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .game-info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            pointer-events: all;
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            pointer-events: all;
+        }
+        
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        .difficulty-btn {
+            background: #27ae60;
+            margin: 5px;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        
+        .difficulty-btn:hover {
+            background: #229954;
+        }
+        
+        .difficulty-btn.selected {
+            background: #e74c3c;
+        }
+        
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            pointer-events: all;
+        }
+        
+        .control-btn {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid white;
+            color: white;
+            width: 60px;
+            height: 50px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .control-btn:active {
+            background: rgba(255,255,255,0.4);
+        }
+        
+        .up-btn { grid-column: 2; grid-row: 1; }
+        .left-btn { grid-column: 1; grid-row: 2; }
+        .down-btn { grid-column: 2; grid-row: 2; }
+        .right-btn { grid-column: 3; grid-row: 2; }
+        
+        .instructions {
+            margin-top: 15px;
+            font-size: 14px;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+        
+        .best-time {
+            margin-top: 10px;
+            font-size: 18px;
+            color: #FFD700;
+        }
+        
+        .hint-btn {
+            position: absolute;
+            top: 60px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid white;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            pointer-events: all;
+        }
+        
+        .hint-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="game-info" id="gameInfo">
+                关卡: <span id="level">1</span><br>
+                大小: <span id="mazeSize">15x15</span>
+            </div>
+            <div class="timer" id="timer">⏱️ 00:00</div>
+            <button class="hint-btn" id="hintBtn" onclick="showHint()">💡 提示</button>
+            
+            <div class="start-screen" id="startScreen">
+                <h1>🧩 迷宫游戏</h1>
+                <p>找到从起点到终点的路径</p>
+                <div class="best-time" id="bestTime">最佳时间: --:--</div>
+                
+                <div style="margin: 20px 0;">
+                    <p>选择难度:</p>
+                    <button class="difficulty-btn selected" onclick="selectDifficulty('easy')">简单 (15x15)</button>
+                    <button class="difficulty-btn" onclick="selectDifficulty('medium')">中等 (21x21)</button>
+                    <button class="difficulty-btn" onclick="selectDifficulty('hard')">困难 (27x27)</button>
+                </div>
+                
+                <button onclick="startGame()">开始游戏</button>
+                <div class="instructions">
+                    控制方式：<br>
+                    方向键 / 触摸按钮 - 移动<br>
+                    找到从绿色起点到红色终点的路径<br>
+                    点击提示按钮获得帮助
+                </div>
+            </div>
+            
+            <div class="game-over" id="gameOver">
+                <h2 id="gameOverTitle">恭喜完成!</h2>
+                <p>用时: <span id="finalTime">00:00</span></p>
+                <p class="best-time" id="currentBest">最佳时间: --:--</p>
+                <button onclick="nextLevel()">下一关</button>
+                <button onclick="restartGame()">重新开始</button>
+                <button onclick="showStartScreen()">返回主菜单</button>
+            </div>
+            
+            <div class="controls">
+                <button class="control-btn up-btn" id="upBtn">↑</button>
+                <button class="control-btn left-btn" id="leftBtn">←</button>
+                <button class="control-btn down-btn" id="downBtn">↓</button>
+                <button class="control-btn right-btn" id="rightBtn">→</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameInfoElement = document.getElementById('gameInfo');
+        const levelElement = document.getElementById('level');
+        const mazeSizeElement = document.getElementById('mazeSize');
+        const timerElement = document.getElementById('timer');
+        const gameOverElement = document.getElementById('gameOver');
+        const startScreenElement = document.getElementById('startScreen');
+        const gameOverTitleElement = document.getElementById('gameOverTitle');
+        const finalTimeElement = document.getElementById('finalTime');
+        const bestTimeElement = document.getElementById('bestTime');
+        const currentBestElement = document.getElementById('currentBest');
+        
+        let gameState = 'start'; // 'start', 'playing', 'gameOver'
+        let level = 1;
+        let difficulty = 'easy';
+        let startTime = 0;
+        let gameTime = 0;
+        let bestTimes = {
+            easy: localStorage.getItem('maze-best-easy') || null,
+            medium: localStorage.getItem('maze-best-medium') || null,
+            hard: localStorage.getItem('maze-best-hard') || null
+        };
+        let animationId;
+        let showingHint = false;
+        let hintPath = [];
+        
+        // 迷宫设置
+        const difficulties = {
+            easy: { size: 15, cellSize: 25 },
+            medium: { size: 21, cellSize: 18 },
+            hard: { size: 27, cellSize: 14 }
+        };
+        
+        let mazeSize = difficulties[difficulty].size;
+        let cellSize = difficulties[difficulty].cellSize;
+        let maze = [];
+        
+        // 玩家位置
+        let playerX = 1;
+        let playerY = 1;
+        let endX = mazeSize - 2;
+        let endY = mazeSize - 2;
+        
+        // 更新最佳时间显示
+        function updateBestTimeDisplay() {
+            const best = bestTimes[difficulty];
+            const display = best ? formatTime(parseInt(best)) : '--:--';
+            bestTimeElement.textContent = `最佳时间: ${display}`;
+            currentBestElement.textContent = `最佳时间: ${display}`;
+        }
+        
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function selectDifficulty(newDifficulty) {
+            difficulty = newDifficulty;
+            mazeSize = difficulties[difficulty].size;
+            cellSize = difficulties[difficulty].cellSize;
+            
+            // 更新按钮样式
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            event.target.classList.add('selected');
+            
+            updateBestTimeDisplay();
+        }
+        
+        // 迷宫生成算法 (递归回溯)
+        function generateMaze() {
+            // 初始化迷宫 (全部为墙)
+            maze = [];
+            for (let y = 0; y < mazeSize; y++) {
+                maze[y] = [];
+                for (let x = 0; x < mazeSize; x++) {
+                    maze[y][x] = 1; // 1 = 墙, 0 = 路径
+                }
+            }
+            
+            // 递归回溯算法
+            const stack = [];
+            const startX = 1;
+            const startY = 1;
+            
+            maze[startY][startX] = 0;
+            stack.push([startX, startY]);
+            
+            const directions = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+            
+            while (stack.length > 0) {
+                const [currentX, currentY] = stack[stack.length - 1];
+                const neighbors = [];
+                
+                // 查找未访问的邻居
+                for (const [dx, dy] of directions) {
+                    const newX = currentX + dx;
+                    const newY = currentY + dy;
+                    
+                    if (newX > 0 && newX < mazeSize - 1 && 
+                        newY > 0 && newY < mazeSize - 1 && 
+                        maze[newY][newX] === 1) {
+                        neighbors.push([newX, newY, dx, dy]);
+                    }
+                }
+                
+                if (neighbors.length > 0) {
+                    // 随机选择一个邻居
+                    const [nextX, nextY, dx, dy] = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    
+                    // 打通墙壁
+                    maze[currentY + dy / 2][currentX + dx / 2] = 0;
+                    maze[nextY][nextX] = 0;
+                    
+                    stack.push([nextX, nextY]);
+                } else {
+                    stack.pop();
+                }
+            }
+            
+            // 确保终点可达
+            maze[endY][endX] = 0;
+            if (maze[endY - 1][endX] === 1 && maze[endY][endX - 1] === 1) {
+                maze[endY - 1][endX] = 0;
+            }
+        }
+        
+        // A*寻路算法 (用于提示)
+        function findPath(startX, startY, endX, endY) {
+            const openSet = [{x: startX, y: startY, g: 0, h: 0, f: 0, parent: null}];
+            const closedSet = [];
+            const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+            
+            function heuristic(x1, y1, x2, y2) {
+                return Math.abs(x1 - x2) + Math.abs(y1 - y2);
+            }
+            
+            while (openSet.length > 0) {
+                // 找到f值最小的节点
+                let current = openSet[0];
+                let currentIndex = 0;
+                
+                for (let i = 1; i < openSet.length; i++) {
+                    if (openSet[i].f < current.f) {
+                        current = openSet[i];
+                        currentIndex = i;
+                    }
+                }
+                
+                openSet.splice(currentIndex, 1);
+                closedSet.push(current);
+                
+                // 到达终点
+                if (current.x === endX && current.y === endY) {
+                    const path = [];
+                    let node = current;
+                    while (node) {
+                        path.unshift({x: node.x, y: node.y});
+                        node = node.parent;
+                    }
+                    return path;
+                }
+                
+                // 检查邻居
+                for (const [dx, dy] of directions) {
+                    const newX = current.x + dx;
+                    const newY = current.y + dy;
+                    
+                    if (newX < 0 || newX >= mazeSize || newY < 0 || newY >= mazeSize ||
+                        maze[newY][newX] === 1) {
+                        continue;
+                    }
+                    
+                    if (closedSet.some(node => node.x === newX && node.y === newY)) {
+                        continue;
+                    }
+                    
+                    const g = current.g + 1;
+                    const h = heuristic(newX, newY, endX, endY);
+                    const f = g + h;
+                    
+                    const existingNode = openSet.find(node => node.x === newX && node.y === newY);
+                    if (!existingNode) {
+                        openSet.push({x: newX, y: newY, g, h, f, parent: current});
+                    } else if (g < existingNode.g) {
+                        existingNode.g = g;
+                        existingNode.f = g + existingNode.h;
+                        existingNode.parent = current;
+                    }
+                }
+            }
+            
+            return []; // 没有找到路径
+        }
+        
+        function showHint() {
+            if (gameState !== 'playing') return;
+            
+            hintPath = findPath(playerX, playerY, endX, endY);
+            showingHint = true;
+            
+            setTimeout(() => {
+                showingHint = false;
+                hintPath = [];
+            }, 3000);
+        }
+        
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const offsetX = (canvas.width - mazeSize * cellSize) / 2;
+            const offsetY = (canvas.height - mazeSize * cellSize) / 2;
+            
+            // 绘制迷宫
+            for (let y = 0; y < mazeSize; y++) {
+                for (let x = 0; x < mazeSize; x++) {
+                    const drawX = offsetX + x * cellSize;
+                    const drawY = offsetY + y * cellSize;
+                    
+                    if (maze[y][x] === 1) {
+                        // 墙壁
+                        ctx.fillStyle = '#2c3e50';
+                        ctx.fillRect(drawX, drawY, cellSize, cellSize);
+                        
+                        // 墙壁边框
+                        ctx.strokeStyle = '#34495e';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(drawX, drawY, cellSize, cellSize);
+                    } else {
+                        // 路径
+                        ctx.fillStyle = '#ecf0f1';
+                        ctx.fillRect(drawX, drawY, cellSize, cellSize);
+                    }
+                }
+            }
+            
+            // 绘制提示路径
+            if (showingHint && hintPath.length > 0) {
+                ctx.strokeStyle = '#f39c12';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                
+                for (let i = 0; i < hintPath.length; i++) {
+                    const x = offsetX + hintPath[i].x * cellSize + cellSize / 2;
+                    const y = offsetY + hintPath[i].y * cellSize + cellSize / 2;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                
+                ctx.stroke();
+            }
+            
+            // 绘制起点
+            const startDrawX = offsetX + 1 * cellSize;
+            const startDrawY = offsetY + 1 * cellSize;
+            ctx.fillStyle = '#27ae60';
+            ctx.fillRect(startDrawX + 2, startDrawY + 2, cellSize - 4, cellSize - 4);
+            
+            // 绘制终点
+            const endDrawX = offsetX + endX * cellSize;
+            const endDrawY = offsetY + endY * cellSize;
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(endDrawX + 2, endDrawY + 2, cellSize - 4, cellSize - 4);
+            
+            // 绘制玩家
+            const playerDrawX = offsetX + playerX * cellSize;
+            const playerDrawY = offsetY + playerY * cellSize;
+            ctx.fillStyle = '#3498db';
+            ctx.beginPath();
+            ctx.arc(playerDrawX + cellSize / 2, playerDrawY + cellSize / 2, cellSize / 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 玩家眼睛
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(playerDrawX + cellSize / 2 - 3, playerDrawY + cellSize / 2 - 2, 2, 0, Math.PI * 2);
+            ctx.arc(playerDrawX + cellSize / 2 + 3, playerDrawY + cellSize / 2 - 2, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function updateTimer() {
+            if (gameState === 'playing') {
+                gameTime = Math.floor((Date.now() - startTime) / 1000);
+                timerElement.textContent = `⏱️ ${formatTime(gameTime)}`;
+            }
+        }
+        
+        function movePlayer(dx, dy) {
+            if (gameState !== 'playing') return;
+            
+            const newX = playerX + dx;
+            const newY = playerY + dy;
+            
+            if (newX >= 0 && newX < mazeSize && newY >= 0 && newY < mazeSize && maze[newY][newX] === 0) {
+                playerX = newX;
+                playerY = newY;
+                
+                // 检查是否到达终点
+                if (playerX === endX && playerY === endY) {
+                    gameWin();
+                }
+            }
+        }
+        
+        function gameWin() {
+            gameState = 'gameOver';
+            
+            finalTimeElement.textContent = formatTime(gameTime);
+            
+            // 检查最佳时间
+            const currentBest = bestTimes[difficulty];
+            if (!currentBest || gameTime < parseInt(currentBest)) {
+                bestTimes[difficulty] = gameTime.toString();
+                localStorage.setItem(`maze-best-${difficulty}`, gameTime.toString());
+                currentBestElement.textContent = `最佳时间: ${formatTime(gameTime)} (新纪录!)`;
+                currentBestElement.style.color = '#FFD700';
+            } else {
+                currentBestElement.textContent = `最佳时间: ${formatTime(parseInt(currentBest))}`;
+                currentBestElement.style.color = '#FFD700';
+            }
+            
+            gameOverTitleElement.textContent = '恭喜完成!';
+            setTimeout(() => {
+                gameOverElement.style.display = 'block';
+            }, 500);
+        }
+        
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+            
+            updateTimer();
+            drawMaze();
+            
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        function startGame() {
+            gameState = 'playing';
+            startTime = Date.now();
+            gameTime = 0;
+            
+            playerX = 1;
+            playerY = 1;
+            endX = mazeSize - 2;
+            endY = mazeSize - 2;
+            
+            levelElement.textContent = level;
+            mazeSizeElement.textContent = `${mazeSize}x${mazeSize}`;
+            
+            startScreenElement.style.display = 'none';
+            gameOverElement.style.display = 'none';
+            
+            generateMaze();
+            gameLoop();
+        }
+        
+        function nextLevel() {
+            level++;
+            startGame();
+        }
+        
+        function restartGame() {
+            startGame();
+        }
+        
+        function showStartScreen() {
+            gameState = 'start';
+            cancelAnimationFrame(animationId);
+            gameOverElement.style.display = 'none';
+            startScreenElement.style.display = 'block';
+            updateBestTimeDisplay();
+            
+            // 绘制静态迷宫预览
+            generateMaze();
+            drawMaze();
+        }
+        
+        // 事件监听
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'ArrowUp':
+                    e.preventDefault();
+                    movePlayer(0, -1);
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    movePlayer(0, 1);
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    movePlayer(-1, 0);
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    movePlayer(1, 0);
+                    break;
+                case 'h':
+                case 'H':
+                    e.preventDefault();
+                    showHint();
+                    break;
+            }
+        });
+        
+        // 触摸控制
+        document.getElementById('upBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer(0, -1);
+        });
+        
+        document.getElementById('downBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer(0, 1);
+        });
+        
+        document.getElementById('leftBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer(-1, 0);
+        });
+        
+        document.getElementById('rightBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer(1, 0);
+        });
+        
+        // 鼠标控制
+        document.getElementById('upBtn').addEventListener('mousedown', () => movePlayer(0, -1));
+        document.getElementById('downBtn').addEventListener('mousedown', () => movePlayer(0, 1));
+        document.getElementById('leftBtn').addEventListener('mousedown', () => movePlayer(-1, 0));
+        document.getElementById('rightBtn').addEventListener('mousedown', () => movePlayer(1, 0));
+        
+        // 初始化
+        updateBestTimeDisplay();
+        showStartScreen();
+    </script>
+</body>
+</html>
